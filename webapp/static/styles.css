@@ -107,6 +107,11 @@ h1 {
   gap: 18px;
 }
 
+/* Sin esto las tablas anchas estiran la página en lugar de desplazarse. */
+.stacked-layout > * {
+  min-width: 0;
+}
+
 .section-panel {
   margin-top: 0;
 }

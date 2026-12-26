@@ -12,6 +12,8 @@ from typing import Callable
 import numpy as np
 from tabulate import tabulate
 
+from utils.expresiones import a_sympy
+
 
 def _normalizar_texto_matematico(texto: str) -> str:
     return str(texto).replace("π", "pi").replace("ℯ", "euler").strip()
@@ -179,9 +181,8 @@ def calcular_error_truncamiento_trapecio(
     """
     try:
         x = sp.Symbol("x")
-        expr = sp.sympify(
+        expr = a_sympy(
             _normalizar_texto_matematico(f_expr_text),
-            locals={"pi": sp.pi, "e": sp.E, "E": sp.E, "euler": sp.E, "x": x},
         )
 
         if expr.free_symbols - {x}:
@@ -223,9 +224,8 @@ def calcular_error_truncamiento_simpson_13(
     """
     try:
         x = sp.Symbol("x")
-        expr = sp.sympify(
+        expr = a_sympy(
             _normalizar_texto_matematico(f_expr_text),
-            locals={"pi": sp.pi, "e": sp.E, "E": sp.E, "euler": sp.E, "x": x},
         )
 
         if expr.free_symbols - {x}:
@@ -267,9 +267,8 @@ def calcular_error_truncamiento_simpson_38(
     """
     try:
         x = sp.Symbol("x")
-        expr = sp.sympify(
+        expr = a_sympy(
             _normalizar_texto_matematico(f_expr_text),
-            locals={"pi": sp.pi, "e": sp.E, "E": sp.E, "euler": sp.E, "x": x},
         )
 
         if expr.free_symbols - {x}:
