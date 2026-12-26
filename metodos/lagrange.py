@@ -9,6 +9,7 @@ import numpy as np
 import sympy as sp
 from math import factorial
 from fractions import Fraction
+from utils.expresiones import a_sympy
 from utils.parametros import resolver_config
 
 
@@ -25,16 +26,15 @@ def _normalizar_texto_matematico(texto):
 def construir_funcion_real(f_expr_texto):
 	x = sp.Symbol("x")
 	try:
-		f_expr = sp.sympify(
+		f_expr = a_sympy(
 			_normalizar_texto_matematico(f_expr_texto),
-			locals={"pi": sp.pi, "e": sp.E, "E": sp.E, "euler": sp.E},
 		)
 		if f_expr.free_symbols - {x}:
-			raise ValueError("La funcion real debe depender solo de x.")
+			raise ValueError("La función real debe depender solo de x.")
 		f_real = sp.lambdify(x, f_expr, modules=["numpy"])
 		return f_real, f_expr
 	except Exception as exc:
-		raise ValueError("La funcion real ingresada no es valida.") from exc
+		raise ValueError("La función real ingresada no es válida.") from exc
 
 
 def interpolar_lagrange(x_nodos, y_nodos, x_eval):
@@ -179,10 +179,10 @@ def lagrange(f_expr_texto, x_nodos, x_eval, y_nodos=None):
 		y_nodos = np.asarray(y_nodos, dtype=float)
 	else:
 		if y_nodos is None:
-			raise ValueError("Si no ingresas la funcion real, debes ingresar las imagenes y de los nodos.")
+			raise ValueError("Si no ingresas la función real, debes ingresar las imágenes y de los nodos.")
 		y_nodos = np.asarray(y_nodos, dtype=float)
 		if len(y_nodos) != len(x_nodos):
-			raise ValueError("La cantidad de imagenes y debe coincidir con la cantidad de nodos x.")
+			raise ValueError("La cantidad de imágenes y debe coincidir con la cantidad de nodos x.")
 
 	errores_locales = []
 

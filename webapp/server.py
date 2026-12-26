@@ -10,6 +10,7 @@ from flask import Flask, jsonify, render_template, request
 from app.services.method_registry import get_methods
 from app.services.method_runner import MethodRunner
 from metodos import lagrange as lagrange_method
+from utils.expresiones import a_sympy
 from utils.parametros import aplicar_configuracion_global
 
 
@@ -53,10 +54,10 @@ def create_app() -> Flask:
         global_config_raw = body.get("global_config")
 
         if not method_key or not isinstance(method_key, str):
-            return jsonify({"success": False, "error": "Metodo invalido."}), 400
+            return jsonify({"success": False, "error": "Método inválido."}), 400
 
         if not isinstance(params, dict):
-            return jsonify({"success": False, "error": "Parametros invalidos."}), 400
+            return jsonify({"success": False, "error": "Parámetros inválidos."}), 400
 
         try:
             global_config = _parse_global_config(global_config_raw)
@@ -94,10 +95,10 @@ def create_app() -> Flask:
         params = body.get("params")
 
         if not method_key or not isinstance(method_key, str):
-            return jsonify({"success": False, "error": "Metodo invalido."}), 400
+            return jsonify({"success": False, "error": "Método inválido."}), 400
 
         if not isinstance(params, dict):
-            return jsonify({"success": False, "error": "Parametros invalidos."}), 400
+            return jsonify({"success": False, "error": "Parámetros inválidos."}), 400
 
         try:
             x_min, x_max = _domain_for_plot(method_key, params)
@@ -114,11 +115,11 @@ def create_app() -> Flask:
                 expr_key = _expression_key(method_key)
                 expr_text = str(params.get(expr_key, "")).strip()
                 if not expr_text:
-                    raise ValueError("Debes ingresar una funcion para graficar.")
+                    raise ValueError("Debes ingresar una función para graficar.")
 
                 points = _build_plot_points(expr_text, x_min, x_max)
                 if len(points) < 2:
-                    raise ValueError("No se pudo graficar: dominio sin puntos validos.")
+                    raise ValueError("No se pudo graficar: dominio sin puntos válidos.")
 
                 traces = [
                     {
@@ -176,18 +177,18 @@ def create_app() -> Flask:
         expression = body.get("expression")
 
         if expression is None:
-            return jsonify({"success": False, "error": "Expresion invalida."}), 400
+            return jsonify({"success": False, "error": "Expresión inválida."}), 400
 
         expression_text = _normalize_math_text(str(expression))
         if not expression_text:
-            return jsonify({"success": False, "error": "Expresion vacia."}), 400
+            return jsonify({"success": False, "error": "Expresión vacía."}), 400
 
         try:
-            sym_expr = sp.sympify(expression_text, locals={"pi": sp.pi, "e": sp.E, "E": sp.E, "euler": sp.E})
+            sym_expr = a_sympy(expression_text)
             latex_text = sp.latex(sym_expr)
             return jsonify({"success": True, "latex": latex_text})
         except Exception:
-            return jsonify({"success": False, "error": "Expresion no valida."}), 400
+            return jsonify({"success": False, "error": "Expresión no válida."}), 400
 
     @app.post("/api/fixed-point/suggest")
     def fixed_point_suggest():
@@ -196,14 +197,14 @@ def create_app() -> Flask:
         point = body.get("point")
 
         if expression is None:
-            return jsonify({"success": False, "error": "Expresion invalida."}), 400
+            return jsonify({"success": False, "error": "Expresión inválida."}), 400
 
         if point is None:
             return jsonify({"success": False, "error": "Debes indicar el punto x para evaluar convergencia."}), 400
 
         expression_text = _normalize_math_text(str(expression))
         if not expression_text:
-            return jsonify({"success": False, "error": "Expresion vacia."}), 400
+            return jsonify({"success": False, "error": "Expresión vacía."}), 400
 
         try:
             x0 = _parse_numeric_scalar(str(point), "punto x")
@@ -223,8 +224,9 @@ def main() -> None:
     app = create_app()
     host = os.getenv("APP_HOST", "127.0.0.1")
     port = int(os.getenv("APP_PORT", "5000"))
-    debug = os.getenv("APP_DEBUG", "1") not in {"0", "false", "False"}
-    app.run(host=host, port=port, debug=debug)
+    debug = os.getenv("APP_DEBUG", "0") in {"1", "true", "True"}
+    # Los métodos comparten configuración y salida estándar: se atiende un pedido por vez.
+    app.run(host=host, port=port, debug=debug, threaded=False)
 
 
 def _expression_key(method_key: str) -> str:
@@ -232,7 +234,7 @@ def _expression_key(method_key: str) -> str:
         return "f_expr"
     if method_key in {"punto_fijo", "aceleracion_aitken"}:
         return "g_expr"
-    raise ValueError("Metodo no soportado para graficar.")
+    raise ValueError("Método no soportado para graficar.")
 
 
 def _domain_for_plot(method_key: str, params: dict) -> tuple[float, float]:
@@ -286,10 +288,10 @@ def _domain_for_plot(method_key: str, params: dict) -> tuple[float, float]:
 def _build_plot_points(expr_text: str, x_min: float, x_max: float) -> list[list[float]]:
     x_symbol = sp.Symbol("x")
     try:
-        expr = sp.sympify(_normalize_math_text(expr_text), locals={"pi": sp.pi, "e": sp.E, "E": sp.E, "euler": sp.E})
+        expr = a_sympy(_normalize_math_text(expr_text))
         fn = sp.lambdify(x_symbol, expr, modules=["numpy"])
     except Exception as exc:
-        raise ValueError("La expresion de la funcion no es valida.") from exc
+        raise ValueError("La expresión de la función no es válida.") from exc
 
     x_values = np.linspace(x_min, x_max, 401)
     y_values = fn(x_values)
@@ -401,7 +403,7 @@ def _normalize_fd_method(metodo: str) -> str:
         return "regresivo"
     if raw in {"central", "centrada"}:
         return "central"
-    raise ValueError("Metodo no valido. Usa: Progresivo, Regresivo o Central.")
+    raise ValueError("Método no válido. Usa: Progresivo, Regresivo o Central.")
 
 
 def _finite_difference_derivative(
@@ -577,12 +579,12 @@ def _build_sympy_numeric_function_xy(expr_text: str):
     x = sp.Symbol("x")
     y = sp.Symbol("y")
     try:
-        expr = sp.sympify(_normalize_math_text(expr_text), locals={"pi": sp.pi, "e": sp.E, "E": sp.E, "euler": sp.E, "x": x, "y": y})
+        expr = a_sympy(_normalize_math_text(expr_text), locals={"x": x, "y": y})
         if expr.free_symbols - {x, y}:
             raise ValueError("La expresión debe depender solo de x e y.")
         return sp.lambdify((x, y), expr, modules=["numpy"]), expr
     except Exception as exc:
-        raise ValueError("La expresion de la funcion no es valida.") from exc
+        raise ValueError("La expresión de la función no es válida.") from exc
 
 
 def _edo_numerical_points(
@@ -635,10 +637,10 @@ def _edo_exact_points(expr_text: str, a: float, y0: float, b: float) -> list[lis
     x = sp.Symbol("x")
     y = sp.Symbol("y")
     y_func = sp.Function("y")
-    locals_map = {"pi": sp.pi, "e": sp.E, "E": sp.E, "euler": sp.E, "x": x, "y": y}
+    locals_map = {"x": x, "y": y}
 
     try:
-        sym_expr = sp.sympify(_normalize_math_text(expr_text), locals=locals_map)
+        sym_expr = a_sympy(_normalize_math_text(expr_text), locals=locals_map)
         if sym_expr.free_symbols - {x, y}:
             return []
 
@@ -676,7 +678,7 @@ def _build_lagrange_plot_traces(
     else:
         if not y_nodos_text:
             raise ValueError("Para graficar Lagrange debes ingresar función real o imágenes de nodos.")
-        y_nodos = _parse_numeric_list(y_nodos_text, "imagenes y")
+        y_nodos = _parse_numeric_list(y_nodos_text, "imágenes y")
         if len(y_nodos) != len(x_nodos):
             raise ValueError("La cantidad de imágenes y debe coincidir con la cantidad de nodos x.")
         f_real_num = None
@@ -733,12 +735,12 @@ def _points_from_xy(x_values: np.ndarray, y_values: np.ndarray) -> list[list[flo
 def _build_sympy_numeric_function(expr_text: str):
     x = sp.Symbol("x")
     try:
-        expr = sp.sympify(_normalize_math_text(expr_text), locals={"pi": sp.pi, "e": sp.E, "E": sp.E, "euler": sp.E})
+        expr = a_sympy(_normalize_math_text(expr_text))
         if expr.free_symbols - {x}:
             raise ValueError("La expresión debe depender solo de x.")
         return sp.lambdify(x, expr, modules=["numpy"]), expr
     except Exception as exc:
-        raise ValueError("La expresion de la funcion no es valida.") from exc
+        raise ValueError("La expresión de la función no es válida.") from exc
 
 
 def _build_sympy_numeric_function_nd(expr_text: str, dimension: int):
@@ -746,7 +748,7 @@ def _build_sympy_numeric_function_nd(expr_text: str, dimension: int):
         raise ValueError("La dimensión debe ser >= 1.")
 
     symbols = [sp.Symbol(f"x{i}") for i in range(1, dimension + 1)]
-    locals_map = {"pi": sp.pi, "e": sp.E, "E": sp.E, "euler": sp.E}
+    locals_map = {}
     for symbol in symbols:
         locals_map[str(symbol)] = symbol
 
@@ -756,9 +758,9 @@ def _build_sympy_numeric_function_nd(expr_text: str, dimension: int):
             locals_map[alias] = symbols[idx]
 
     try:
-        expr = sp.sympify(_normalize_math_text(expr_text), locals=locals_map)
+        expr = a_sympy(_normalize_math_text(expr_text), locals=locals_map)
     except Exception as exc:
-        raise ValueError("La expresion de la funcion no es valida.") from exc
+        raise ValueError("La expresión de la función no es válida.") from exc
 
     if expr.free_symbols - set(symbols):
         raise ValueError("La función tiene variables no soportadas para el dominio indicado.")
@@ -1120,7 +1122,7 @@ def _build_montecarlo_plot_traces(params: dict[str, object]) -> tuple[list[dict[
         )
 
     if between_curves and expr2 is not None:
-        return traces, f"{sp.latex(expr)}\;\text{{ y }}\;{sp.latex(expr2)}"
+        return traces, rf"{sp.latex(expr)}\;\text{{ y }}\;{sp.latex(expr2)}"
 
     return traces, sp.latex(expr)
 
@@ -1131,7 +1133,7 @@ def _parse_numeric_scalar(text: str, field_name: str) -> float:
         raise ValueError(f"Debes ingresar un valor para {field_name}.")
 
     try:
-        expr = sp.sympify(raw, locals={"pi": sp.pi, "e": sp.E, "E": sp.E, "euler": sp.E})
+        expr = a_sympy(raw)
     except Exception as exc:
         raise ValueError(f"Valor inválido para {field_name}.") from exc
 
@@ -1156,10 +1158,10 @@ def _parse_numeric_list(text: str, field_name: str) -> np.ndarray:
 
 def _expression_to_latex(expr_text: str) -> str:
     try:
-        expr = sp.sympify(_normalize_math_text(expr_text), locals={"pi": sp.pi, "e": sp.E, "E": sp.E, "euler": sp.E})
+        expr = a_sympy(_normalize_math_text(expr_text))
         return sp.latex(expr)
     except Exception as exc:
-        raise ValueError("La expresion de la funcion no es valida.") from exc
+        raise ValueError("La expresión de la función no es válida.") from exc
 
 
 def _safe_real_float(value: object) -> float | None:
@@ -1191,12 +1193,10 @@ def _evaluate_abs_gprime(g_expr: sp.Expr, x_symbol: sp.Symbol, x0: float) -> flo
 
 def _suggest_fixed_point_function(expr_text: str, x0: float) -> dict[str, object]:
     x = sp.Symbol("x")
-    locals_map = {"pi": sp.pi, "e": sp.E, "E": sp.E, "euler": sp.E}
-
     try:
-        f_expr = sp.sympify(_normalize_math_text(expr_text), locals=locals_map)
+        f_expr = a_sympy(_normalize_math_text(expr_text))
     except Exception as exc:
-        raise ValueError("La expresion f(x) no es valida.") from exc
+        raise ValueError("La expresión f(x) no es válida.") from exc
 
     # Prefer exact rational coefficients whenever possible.
     try:
@@ -1205,7 +1205,7 @@ def _suggest_fixed_point_function(expr_text: str, x0: float) -> dict[str, object
         f_expr = sp.simplify(f_expr)
 
     if f_expr.free_symbols - {x}:
-        raise ValueError("La funcion debe depender solo de x.")
+        raise ValueError("La función debe depender solo de x.")
 
     attempts_limit = 30
     attempts = 0
@@ -1286,7 +1286,7 @@ def _parse_global_config(raw: object) -> dict[str, int | float]:
         return {}
 
     if not isinstance(raw, dict):
-        raise ValueError("Configuracion global invalida.")
+        raise ValueError("Configuración global inválida.")
 
     result: dict[str, int | float] = {}
 

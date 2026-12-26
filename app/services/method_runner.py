@@ -27,9 +27,7 @@ from metodos import (
     simpson_38,
     trapecio,
 )
-
-
-MATH_LOCALS = {"pi": sp.pi, "e": sp.E, "E": sp.E, "euler": sp.E}
+from utils.expresiones import a_sympy
 
 
 @dataclass(frozen=True)
@@ -54,7 +52,7 @@ class MethodRunner:
 
             output = output_buffer.getvalue().strip()
             if not output:
-                output = "El metodo no devolvio salida de texto."
+                output = "El método no devolvió salida de texto."
             return MethodRunResult(success=True, output=output)
         except Exception as exc:
             return MethodRunResult(success=False, output=output_buffer.getvalue().strip(), error=str(exc))
@@ -99,7 +97,7 @@ class MethodRunner:
             self._run_montecarlo(params)
             return
 
-        raise ValueError(f"Metodo no soportado: {method_key}")
+        raise ValueError(f"Método no soportado: {method_key}")
 
     def _run_newton_raphson(self, params: dict[str, object], tipo: str) -> None:
         fx = self._build_numeric_function(str(params["f_expr"]))
@@ -131,7 +129,7 @@ class MethodRunner:
         x_eval_raw = str(params.get("x_eval", "")).strip()
         y_text = str(params.get("y_nodos", "")).strip()
         if not f_expr_text and not y_text:
-            raise ValueError("Debes ingresar una funcion real o las imagenes y de los nodos.")
+            raise ValueError("Debes ingresar una función real o las imágenes y de los nodos.")
 
         if x_eval_raw:
             x_eval = self._parse_numeric_scalar(x_eval_raw, "punto de evaluación")
@@ -141,9 +139,9 @@ class MethodRunner:
             # In image mode, local error is not computed, so any node is a valid placeholder.
             x_eval = float(x_nodos[0])
 
-        y_nodos = self._parse_numeric_list(y_text, "imagenes y", enforce_unique=False) if y_text else None
+        y_nodos = self._parse_numeric_list(y_text, "imágenes y", enforce_unique=False) if y_text else None
         if y_nodos is not None and len(y_nodos) != len(x_nodos):
-            raise ValueError("La cantidad de imagenes y debe coincidir con la cantidad de nodos x.")
+            raise ValueError("La cantidad de imágenes y debe coincidir con la cantidad de nodos x.")
 
         lagrange.lagrange(f_expr_text, x_nodos, x_eval, y_nodos)
 
@@ -299,12 +297,12 @@ class MethodRunner:
     def _build_numeric_function(self, expression: str) -> Callable[[object], object]:
         x = sp.Symbol("x")
         try:
-            sym_expr = sp.sympify(self._normalize_math_text(expression), locals=MATH_LOCALS)
+            sym_expr = a_sympy(self._normalize_math_text(expression))
             if sym_expr.free_symbols - {x}:
-                raise ValueError("La expresion debe depender solo de la variable x.")
+                raise ValueError("La expresión debe depender solo de la variable x.")
             callable_fn = sp.lambdify(x, sym_expr, modules=["numpy"])
         except Exception as exc:
-            raise ValueError("La expresion de funcion no es valida.") from exc
+            raise ValueError("La expresión de función no es válida.") from exc
 
         def wrapped(x_value: object) -> object:
             value = callable_fn(x_value)
@@ -313,35 +311,35 @@ class MethodRunner:
                     return float(value)
                 return np.asarray(value, dtype=float)
             except Exception as exc:
-                raise ValueError("La expresion debe evaluarse a valores numericos reales.") from exc
+                raise ValueError("La expresión debe evaluarse a valores numéricos reales.") from exc
 
         return wrapped
 
     def _build_numeric_function_xy(self, expression: str) -> Callable[[float, float], float]:
         x = sp.Symbol("x")
         y = sp.Symbol("y")
-        locals_map = {**MATH_LOCALS, "x": x, "y": y}
+        locals_map = {"x": x, "y": y}
 
         try:
-            sym_expr = sp.sympify(self._normalize_math_text(expression), locals=locals_map)
+            sym_expr = a_sympy(self._normalize_math_text(expression), locals=locals_map)
             if sym_expr.free_symbols - {x, y}:
-                raise ValueError("La expresion debe depender solo de las variables x e y.")
+                raise ValueError("La expresión debe depender solo de las variables x e y.")
             callable_fn = sp.lambdify((x, y), sym_expr, modules=["numpy"])
         except Exception as exc:
-            raise ValueError("La expresion de funcion no es valida.") from exc
+            raise ValueError("La expresión de función no es válida.") from exc
 
         def wrapped(x_value: float, y_value: float) -> float:
             try:
                 numeric = complex(callable_fn(x_value, y_value))
             except Exception as exc:
-                raise ValueError("La expresion debe evaluarse a valores numericos reales.") from exc
+                raise ValueError("La expresión debe evaluarse a valores numéricos reales.") from exc
 
             if abs(numeric.imag) > 1e-12:
-                raise ValueError("La expresion debe evaluarse a valores numericos reales.")
+                raise ValueError("La expresión debe evaluarse a valores numéricos reales.")
 
             real_value = float(numeric.real)
             if not np.isfinite(real_value):
-                raise ValueError("La expresion debe evaluarse a valores numericos finitos.")
+                raise ValueError("La expresión debe evaluarse a valores numéricos finitos.")
             return real_value
 
         return wrapped
@@ -350,12 +348,12 @@ class MethodRunner:
         x = sp.Symbol("x")
         y = sp.Symbol("y")
         y_func = sp.Function("y")
-        locals_map = {**MATH_LOCALS, "x": x, "y": y}
+        locals_map = {"x": x, "y": y}
 
         try:
-            sym_expr = sp.sympify(self._normalize_math_text(expression), locals=locals_map)
+            sym_expr = a_sympy(self._normalize_math_text(expression), locals=locals_map)
             if sym_expr.free_symbols - {x, y}:
-                raise ValueError("La expresion debe depender solo de las variables x e y.")
+                raise ValueError("La expresión debe depender solo de las variables x e y.")
 
             ode_rhs = sym_expr.subs(y, y_func(x))
             ode = sp.Eq(sp.diff(y_func(x), x), ode_rhs)
@@ -386,12 +384,12 @@ class MethodRunner:
     def _build_numeric_function_newton_cotes(self, expression: str, warnings: list[str]) -> Callable[[object], float]:
         x = sp.Symbol("x")
         try:
-            sym_expr = sp.sympify(self._normalize_math_text(expression), locals=MATH_LOCALS)
+            sym_expr = a_sympy(self._normalize_math_text(expression))
             if sym_expr.free_symbols - {x}:
-                raise ValueError("La expresion debe depender solo de la variable x.")
+                raise ValueError("La expresión debe depender solo de la variable x.")
             callable_fn = sp.lambdify(x, sym_expr, modules=["numpy"])
         except Exception as exc:
-            raise ValueError("La expresion de funcion no es valida.") from exc
+            raise ValueError("La expresión de función no es válida.") from exc
 
         warned_points: set[float] = set()
 
@@ -448,7 +446,7 @@ class MethodRunner:
             raise ValueError("Debes ingresar al menos una dimensión de integración.")
 
         symbols = [sp.Symbol(f"x{i}") for i in range(1, dimension_count + 1)]
-        locals_map = {**MATH_LOCALS, **{str(symbol): symbol for symbol in symbols}}
+        locals_map = {str(symbol): symbol for symbol in symbols}
 
         # Alias convencionales para facilitar carga manual en Montecarlo.
         axis_aliases = ["x", "y", "z", "w", "t"]
@@ -457,9 +455,9 @@ class MethodRunner:
                 locals_map[alias] = symbols[idx]
 
         try:
-            sym_expr = sp.sympify(self._normalize_math_text(expression), locals=locals_map)
+            sym_expr = a_sympy(self._normalize_math_text(expression), locals=locals_map)
         except Exception as exc:
-            raise ValueError("La expresion de funcion no es valida.") from exc
+            raise ValueError("La expresión de función no es válida.") from exc
 
         allowed_symbols = set(symbols)
         if sym_expr.free_symbols - allowed_symbols:
@@ -501,18 +499,18 @@ class MethodRunner:
             raise ValueError(f"Debes ingresar un valor para {field_name}.")
 
         try:
-            expr = sp.sympify(raw, locals=MATH_LOCALS)
+            expr = a_sympy(raw)
         except Exception as exc:
             raise ValueError(
-                f"Valor invalido para {field_name}. Admite decimales, fracciones (1/3), pi y e/euler."
+                f"Valor inválido para {field_name}. Admite decimales, fracciones (1/3), pi y e/euler."
             ) from exc
 
         if expr.free_symbols:
-            raise ValueError(f"Valor invalido para {field_name}. Solo se permiten constantes numericas.")
+            raise ValueError(f"Valor inválido para {field_name}. Solo se permiten constantes numéricas.")
 
         value = float(expr.evalf())
         if not np.isfinite(value):
-            raise ValueError(f"Valor invalido para {field_name}. Debe ser un numero real finito.")
+            raise ValueError(f"Valor inválido para {field_name}. Debe ser un número real finito.")
 
         return value
 
@@ -578,7 +576,7 @@ class MethodRunner:
             nodes = np.asarray([self._parse_numeric_scalar(value, field_name) for value in parts], dtype=float)
         except Exception as exc:
             raise ValueError(
-                f"Los valores de {field_name} deben ser numericos y separados por coma. "
+                f"Los valores de {field_name} deben ser numéricos y separados por coma. "
                 "Admite decimales, fracciones (1/3), pi y e/euler."
             ) from exc
 

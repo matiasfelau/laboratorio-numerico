@@ -1,28 +1,10 @@
-# VCS
 .git
-.gitignore
-
-# Python cache and artifacts
-__pycache__/
-*.py[cod]
-*.pyo
-*.pyd
-
-# Local environments
-.venv/
-venv/
-env/
-ENV/
-
-# IDE
-.vscode/
-.idea/
-
-# Runtime local files
-.server.pid
+.github
+.venv
+.idea
+.vscode
+.pytest_cache
+__pycache__
+docs
+tests
 *.log
-
-# Build artifacts
-dist/
-build/
-*.egg-info/
